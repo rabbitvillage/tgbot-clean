@@ -1,0 +1,17 @@
+[Unit]
+Description=Telegram LLM bot (Rust)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tgbot
+EnvironmentFile=/opt/tgbot/.env
+ExecStart=/opt/tgbot/target/release/tgbot run
+UMask=0077
+TimeoutStopSec=240
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

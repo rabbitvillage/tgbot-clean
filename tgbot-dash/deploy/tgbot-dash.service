@@ -1,0 +1,24 @@
+[Unit]
+Description=tgbot web dashboard (read-only monitor, 127.0.0.1:8787)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/tgbot-dash/dash.py
+WorkingDirectory=/opt/tgbot-dash
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+# Read-only monitor: the OS tree is read-only to it. /opt stays readable for the database.
+ProtectSystem=full
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+# If the bot's database is not under /opt/tgbot/memory, set its path here:
+# Environment=TGBOT_DB=/absolute/path/to/bot.sqlite3
+
+[Install]
+WantedBy=multi-user.target

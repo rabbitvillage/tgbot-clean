@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tgbot 监控面板</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<style>
+:root{
+  --bg:#0d1117;--panel:#161b22;--border:#30363d;--fg:#e6edf3;--dim:#8b949e;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--purple:#bc8cff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--blue)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge.ok{background:rgba(63,185,80,.15);color:var(--green)}
+.badge.bad{background:rgba(248,81,73,.15);color:var(--red)}
+.badge.warn{background:rgba(210,153,34,.15);color:var(--yellow)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.sub{color:var(--dim);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.card .k{color:var(--dim);font-size:12px;margin-bottom:4px}
+.card .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.card .x{color:var(--dim);font-size:11px;margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0;padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.panel h2 .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.panel .body{padding:12px 14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--dim);font-weight:500;font-size:12px}
+tr:last-child td{border-bottom:none}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.chip{display:inline-block;padding:1px 8px;border-radius:12px;font-size:11px;background:#21262d;color:var(--dim)}
+.chip.user{color:var(--blue)} .chip.assistant{color:var(--purple)}
+select,button{background:#21262d;color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--dim)}
+.msg{padding:7px 0;border-bottom:1px dashed var(--border)}
+.msg:last-child{border-bottom:none}
+.msg .meta{font-size:11px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap}
+.msg .txt{white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.msg.assistant .txt{color:#d2d8e0}
+pre.log{background:#0a0d12;border:1px solid var(--border);border-radius:8px;padding:10px;max-height:420px;overflow:auto;font:11.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv .k{color:var(--dim)}
+canvas{width:100%;height:56px;display:block}
+footer{text-align:center;color:var(--dim);font-size:11px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>🤖 tgbot 监控面板</h1>
+  <span id="botBadge" class="badge warn"><span class="dot"></span>连接中…</span>
+  <span class="sub" id="ts"></span>
+  <span class="sub" style="margin-left:auto">每 5 秒自动刷新 <button id="refreshBtn">立即刷新</button></span>
+</header>
+
+<div class="grid" id="cards"></div>
+
+<div class="panel">
+  <h2>📈 游标趋势 <span class="sub" id="cursorKey"></span>
+    <span class="right sub" id="cursorNow"></span></h2>
+  <div class="body"><canvas id="spark" width="1000" height="56"></canvas></div>
+</div>
+
+<div class="panel">
+  <h2>💬 聊天列表</h2>
+  <div class="body" style="padding-top:4px">
+    <table id="chatsTable"><thead><tr><th>聊天</th><th>类型</th><th>消息数</th><th>最后活动</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>📨 消息流
+    <span class="right">
+      <select id="chatSel"></select>
+      <button id="moreBtn">加载更早</button>
+    </span>
+  </h2>
+  <div class="body" id="msgsBox"><span class="sub">加载中…</span></div>
+</div>
+
+<div class="panel">
+  <h2>🧠 记忆库（活跃事实）</h2>
+  <div class="body" id="factsBox"><span class="sub">加载中…</span></div>
+</div>
+
+<div class="panel">
+  <h2>📋 运行日志
+    <span class="right"><select id="logLines">
+      <option value="80">80 行</option><option value="150" selected>150 行</option><option value="300">300 行</option>
+    </select></span>
+  </h2>
+  <div class="body"><pre class="log" id="logBox">加载中…</pre></div>
+</div>
+
+<div class="panel">
+  <h2>🖥 系统</h2>
+  <div class="body"><div class="kv" id="sysBox"></div></div>
+</div>
+
+<footer>只读监控面板 · Python 标准库后端 + nginx 反代 · 由 Minis 部署</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let cursorHist=[];
+let lastMsgsBefore=null;
+let chatSelInit=false;
+let paged=false;
+
+function fmtDur(s){if(s==null)return'—';s=Math.floor(s);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}天${h}小时`:h?`${h}小时${m}分`:`${m}分${s%60}秒`}
+function fmtAgo(ts){if(!ts)return'—';const s=Math.floor(Date.now()/1000)-ts;if(s<60)return`${s}秒前`;if(s<3600)return`${Math.floor(s/60)}分钟前`;if(s<86400)return`${Math.floor(s/3600)}小时前`;return`${Math.floor(s/86400)}天前`}
+function fmtBytes(b){if(b==null)return'—';if(b<1048576)return(b/1024).toFixed(0)+' KB';return(b/1048576).toFixed(2)+' MB'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function chatLabel(c){const k=c.kind==='private'?'私聊':'群组';return `${k} ${c.chat_id}`}
+
+async function jget(url){const r=await fetch(new URL(url,location.origin),{credentials:'same-origin'});if(!r.ok)throw new Error(await r.text());return r.json()}
+
+function renderCards(o){
+  const b=o.bot,db=o.db,sys=o.sys,inb=o.inbox,ms=o.msgs,jr=o.journal.counters;
+  const cards=[
+    ['服务状态', b.active==='active'?`<span style="color:var(--green)">运行中</span>`:`<span style="color:var(--red)">${esc(b.active)}</span>`, `重启 ${b.restarts} 次 · 已运行 ${fmtDur(b.run_secs)}`],
+    ['内存占用', b.rss_mb!=null?b.rss_mb+' MB':'—', `PID ${b.pid||'—'}`],
+    ['积压队列', String(inb.pending), `处理中 ${inb.processing} · 已处理 ${inb.done}`],
+    ['消息总量', String(ms.total), `近1时 ${ms.last_hour} · 近24时 ${ms.last_day}`],
+    ['近24h 回复', String(jr.reply_complete||0), `失败 ${jr.reply_failed||0} · 空返回 ${jr.model_empty||0} · 409 ${jr.conflict409||0} · 上网 ${jr.web_lookup||0}`],
+    ['异常计数', (jr.stalled||0)+(jr.panic||0)>0?`<span style="color:var(--yellow)">stalled ${jr.stalled||0} · panic ${jr.panic||0}</span>`:`<span style="color:var(--green)">无 stalled / panic</span>`, '近 24h 日志窗口'],
+    ['磁盘', `${sys.disk_free_gb} G 可用`, `${sys.disk_used_pct}% 已用 / 共 ${sys.disk_total_gb} G`],
+    ['WAL / DB', fmtBytes(db.wal_bytes), `主库 ${fmtBytes(db.db_bytes)} · WAL 更新于 ${fmtAgo(db.wal_mtime)}`],
+  ];
+  $('#cards').innerHTML=cards.map(([k,v,x])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="x">${x}</div></div>`).join('');
+}
+
+function renderCursor(o){
+  const cur=o.cursor;
+  $('#cursorKey').textContent=cur.bot_key;
+  const v=Number(cur.bot_value);
+  $('#cursorNow').textContent='当前值 '+cur.bot_value;
+  if(v){const last=cursorHist.length?cursorHist[cursorHist.length-1].v:null;if(last===null||last!==v){cursorHist.push({t:Date.now(),v});if(cursorHist.length>120)cursorHist.shift()}}
+  const c=$('#spark'),ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  if(cursorHist.length<2)return;
+  const vs=cursorHist.map(p=>p.v),mn=vs[0],mx=vs[vs.length-1];
+  ctx.strokeStyle='#3fb950';ctx.lineWidth=2;ctx.beginPath();
+  cursorHist.forEach((p,i)=>{const x=i/(cursorHist.length-1)*c.width,y=c.height-6-(mn===mx?0.5:(p.v-mn)/(mx-mn))*(c.height-12);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+  ctx.stroke();
+}
+
+function renderChats(o){
+  const tb=$('#chatsTable tbody');const sel=$('#chatSel');
+  tb.innerHTML=o.chats.map(c=>`<tr><td class="mono">${c.chat_id}</td><td><span class="chip">${c.kind==='private'?'私聊':'群组'}</span></td><td>${c.msgs}</td><td class="sub">${fmtAgo(c.last_activity)}</td></tr>`).join('');
+  if(!chatSelInit){sel.innerHTML='<option value="">全部聊天</option>'+o.chats.map(c=>`<option value="${c.chat_id}">${chatLabel(c)}</option>`).join('');chatSelInit=true;sel.onchange=()=>{lastMsgsBefore=null;paged=false;loadLatest()}}
+}
+
+function msgHtml(d){return d.messages.map(m=>{
+  const name=m.role==='assistant'?'🤖 bot':(m.sender_name||'用户');
+  return `<div class="msg ${m.role}"><div class="meta"><span class="chip ${m.role}">${m.role==='assistant'?'bot':'user'}</span><b>${esc(name)}</b><span>${new Date(m.created_at*1000).toLocaleString()}</span><span class="mono">#${m.seq}</span></div><div class="txt">${esc(m.content)}</div></div>`;
+}).join('')}
+
+async function loadLatest(){
+  const cid=$('#chatSel').value;const qs=['limit=50'];if(cid)qs.push('chat_id='+cid);
+  const d=await jget('/api/messages?'+qs.join('&'));
+  const box=$('#msgsBox');
+  box.innerHTML=d.messages.length?msgHtml(d):'<span class="sub">暂无消息</span>';
+  lastMsgsBefore=d.messages.length?d.messages[0].seq:null;paged=false;
+  $('#moreBtn').textContent='加载更早';
+}
+
+async function loadOlder(){
+  if(!lastMsgsBefore)return;
+  const cid=$('#chatSel').value;const qs=['limit=50','before='+lastMsgsBefore];if(cid)qs.push('chat_id='+cid);
+  const d=await jget('/api/messages?'+qs.join('&'));
+  if(!d.messages.length){$('#moreBtn').textContent='没有更早的了';return}
+  lastMsgsBefore=d.messages[0].seq;paged=true;
+  $('#msgsBox').insertAdjacentHTML('afterbegin',msgHtml(d));
+}
+
+async function loadFacts(){
+  const d=await jget('/api/facts');
+  const box=$('#factsBox');
+  if(!d.facts.length){box.innerHTML='<span class="sub">暂无活跃事实</span>';return}
+  box.innerHTML='<table><thead><tr><th>主体</th><th>谓词</th><th>值</th><th>置信度</th><th>更新时间</th></tr></thead><tbody>'+d.facts.map(f=>`<tr><td>${esc(f.subject)}</td><td class="sub">${esc(f.predicate)}</td><td>${esc(f.value)}</td><td>${(f.confidence*100).toFixed(0)}%</td><td class="sub">${fmtAgo(f.updated_at)}</td></tr>`).join('')+'</tbody></table>';
+}
+
+async function loadLogs(){
+  const n=$('#logLines').value;const d=await jget('/api/logs?lines='+n);
+  const box=$('#logBox');box.textContent=d.lines.join('\n');box.scrollTop=box.scrollHeight;
+}
+
+function renderSys(o){
+  const b=o.bot,s=o.sys,j=o.journal;
+  const rows=[
+    ['系统运行时长',fmtDur(s.uptime_secs)],['负载 (1/5/15m)',s.load],
+    ['内存',`${s.mem_avail_mb} MB 可用 / ${s.mem_total_mb} MB`],
+    ['磁盘',`${s.disk_free_gb} G 可用 / ${s.disk_total_gb} G（${s.disk_used_pct}%）`],
+    ['服务启动于',b.since||'—'],
+    ['最近一次回复',j.last_reply?`${j.last_reply.at} · ${(j.last_reply.total_ms/1000).toFixed(1)}s · chat ${j.last_reply.chat_id}`:'—'],
+  ];
+  $('#sysBox').innerHTML=rows.map(([k,v])=>`<span class="k">${k}</span><span>${esc(v)}</span>`).join('');
+}
+
+async function tick(){
+  try{
+    const o=await jget('/api/overview');
+    const bad=o.bot.active!=='active';
+    const bd=$('#botBadge');
+    bd.className='badge '+(bad?'bad':'ok');
+    bd.innerHTML=`<span class="dot"></span>${bad?'服务异常':'服务正常'}`;
+    $('#ts').textContent=new Date(o.ts*1000).toLocaleTimeString();
+    renderCards(o);renderCursor(o);renderChats(o);renderSys(o);
+    await Promise.all([(paged?Promise.resolve():loadLatest().catch(()=>{})),loadFacts().catch(()=>{})]);
+  }catch(e){$('#botBadge').className='badge bad';$('#botBadge').innerHTML='<span class="dot"></span>连接失败'}
+}
+$('#refreshBtn').onclick=()=>{paged=false;tick()};
+$('#moreBtn').onclick=()=>loadOlder().catch(()=>{});
+$('#logLines').onchange=()=>loadLogs().catch(()=>{});
+tick();setInterval(tick,5000);loadLogs().catch(()=>{});setInterval(()=>loadLogs().catch(()=>{}),30000);
+</script>
+</body>
+</html>

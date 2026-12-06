@@ -1,0 +1,26 @@
+/target/
+/.env
+/memory/
+MEMORY.md
+MEMORY.md.tmp.*
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.lock
+!Cargo.lock
+
+# --- 發布衛生：真實/本機執行檔與雜項，一律不入庫 ---
+# 線上執行讀 STICKERS.md；倉庫只放 STICKERS.example.md（部署時 cp 成 STICKERS.md）
+STICKERS.md
+STICKERS.local.md
+*.db
+*.sqlite
+*.log
+*.bak
+*.orig
+*.tmp
+*~
+.DS_Store
+.idea/
+.vscode/
+backup/

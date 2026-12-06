@@ -1,0 +1,40 @@
+# 凭据
+.env
+.env.bak*
+*.env
+
+# 运行时数据（含真实聊天原文与记忆，绝不入库）
+memory/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.lock
+
+# Rust 构建产物
+target/
+
+# 日志
+*.log
+
+# 杂项
+.DS_Store
+__pycache__/
+*.pyc
+
+# 预编译二进制（请在目标主机自行编译，见 SETUP.md 第 3 節）
+bin/
+
+# 公開版補充：只提交設定範本；其他資料庫、快取、虛擬環境與備份一律不入庫
+!.env.example
+*.db
+*.sqlite
+.venv/
+venv/
+node_modules/
+.ruff_cache/
+.pytest_cache/
+*.bak
+*.before-*
+*-backup*
+STICKERS.md
+STICKERS.local.md
